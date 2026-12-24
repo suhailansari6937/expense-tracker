@@ -79,7 +79,10 @@ class ExpenseTrackerApplicationTests {
     }
 
     @Test
-    void contextLoads() {
+    void contextLoads(@Autowired WebApplicationContext context) {
+        // The default application must not initialize any Gemini clients.
+        assertEquals(0, context.getBeansOfType(com.google.genai.Client.class).size());
+        assertEquals(0, context.getBeansOfType(org.springframework.ai.chat.client.ChatClient.class).size());
     }
 
     @Test
@@ -269,5 +272,24 @@ class ExpenseTrackerApplicationTests {
         mvc.perform(authenticated(delete("/budget?month=1&year=2026"))).andExpect(status().isOk());
         verify(budgets).delete(existing);
         verify(budgets).save(existing);
+    }
+
+    @Test
+    void extractionRequiresLoginAndFallsBackWithoutAi() throws Exception {
+        String path = "/expenses/ai/extract";
+        String body = "{\"text\":\"Spent 50 on tea today\"}";
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(authenticated(post(path)).content(body))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("AI disabled. Enter the expense manually."));
+        mvc.perform(authenticated(post(path)).content("{\"text\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(authenticated(post(path)).content("{\"text\":\"" + "x".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(authenticated(post(path)).content("{bad-sensitive-input"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Provide one expense in 1 to 500 characters."));
+        verifyNoInteractions(expenses, budgets);
     }
 }

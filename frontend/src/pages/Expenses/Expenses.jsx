@@ -1,3 +1,4 @@
+import AiExpenseInput from "../../components/AiExpenseInput";
 import { useEffect, useState } from "react";
 import {
   getMyExpenses,
@@ -30,67 +31,46 @@ function Expenses() {
   const [expenseDate, setExpenseDate] = useState("");
   const [editingId, setEditingId] = useState(null);
 
-  const fetchExpenses = async () => {
-    try {
-      const data = await getMyExpenses();
-      setExpenses(data);
-    } catch (err) {
-      setError("Failed to load expenses");
-    }
-  };
+  const [draft, setDraft] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const fetchExpenses = () => getMyExpenses().then(setExpenses)
+    .catch(() => setError("Failed to load expenses"));
 
   useEffect(() => {
     fetchExpenses();
   }, []);
 
+  function applyDraft(result) {
+    setError("");
+    setDraft(result);
+    setConfirmed(false);
+    setTitle(result.description ?? "");
+    setAmount(String(result.amount ?? ""));
+    const match = expenses.find(item =>
+      item.category?.toLowerCase() === result.category.toLowerCase());
+    setCategory(match?.category ?? result.category);
+    setExpenseDate(result.expenseDate ?? "");
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-   try {
-  if (editingId) {
-    await updateExpense(editingId, {
-      title,
-      amount,
-      category,
-      expenseDate,
-    });
-
-    setEditingId(null);
-  } else {
-    await createExpense({
-      title,
-      amount,
-      category,
-      expenseDate,
-    });
-  }
-
-  setTitle("");
-  setAmount("");
-  setCategory("");
-  setExpenseDate("");
-
-  fetchExpenses();
-} catch (err) {
-  setError("Operation failed");
-}
+    if (saving || (draft && !confirmed)) return;
+    setSaving(true);
+    setError("");
+    try {
+      const expense = { title, amount, category, expenseDate };
+      if (editingId) await updateExpense(editingId, expense);
+      else await createExpense(expense);
+      handleCancelEdit();
+      fetchExpenses();
+    } catch {
+      setError("Operation failed");
+    } finally {
+      setSaving(false);
+    }
   };
-
-  const handleDelete = async (id) => {
-
-  const confirmed = window.confirm(
-    "Are you sure you want to delete this expense?"
-  );
-
-  if (!confirmed) return;
-
-  try {
-    await deleteExpense(id);
-    fetchExpenses();
-  } catch (err) {
-    setError("Failed to delete expense");
-  }
-};
 
 const confirmDelete = async () => {
   try {
@@ -100,11 +80,13 @@ const confirmDelete = async () => {
 
     setShowDeleteModal(false);
     setExpenseToDelete(null);
-  } catch (err) {
+  } catch {
     setError("Failed to delete expense");
   }
 };
 const handleEdit = (expense) => {
+  if (saving) return;
+  setDraft(null);
   setEditingId(expense.id);
 
   setTitle(expense.title);
@@ -113,6 +95,7 @@ const handleEdit = (expense) => {
   setExpenseDate(expense.expenseDate);
 };
 const handleCancelEdit = () => {
+  setDraft(null);
   setEditingId(null);
   setTitle("");
   setAmount("");
@@ -187,7 +170,17 @@ const handleCancelEdit = () => {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            {!editingId && !draft && !title && !amount && !category && !expenseDate && (
+              <AiExpenseInput onDraft={applyDraft} />
+            )}
+            <form onSubmit={handleSubmit}>
+              <fieldset disabled={saving} className="space-y-5" onChange={() => setConfirmed(false)}>
+              {draft && (
+                <div role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+                  <strong>AI draft · Check every field before saving.</strong>
+                  {draft.clarifications.map(question => <p key={question}>{question}</p>)}
+                </div>
+              )}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Title
@@ -196,7 +189,7 @@ const handleCancelEdit = () => {
                 <input
                   type="text"
                   placeholder="Title"
-                  value={title}
+                  required value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"
                 />
@@ -216,7 +209,7 @@ const handleCancelEdit = () => {
                   <input
                     type="number"
                     placeholder="Amount"
-                    value={amount}
+                    required min="0.01" step="0.01" value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 pl-11 text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"
                   />
@@ -237,7 +230,7 @@ const handleCancelEdit = () => {
                   <input
                     type="text"
                     placeholder="Category"
-                    value={category}
+                    required value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 pl-11 text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"
                   />
@@ -257,26 +250,34 @@ const handleCancelEdit = () => {
 
                   <input
                     type="date"
-                    value={expenseDate}
+                    required value={expenseDate}
                     onChange={(e) => setExpenseDate(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 pl-11 text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"
                   />
                 </div>
               </div>
 
-              <div className="space-y-3">
+              </fieldset>
+              {draft && (
+                <label className="mt-4 flex items-center gap-2 text-sm text-slate-800">
+                  <input type="checkbox" required checked={confirmed} disabled={saving}
+                    onChange={e => setConfirmed(e.target.checked)} />
+                  I reviewed and confirm these details
+                </label>
+              )}
+              <div className="mt-5 space-y-3">
   <button
-    type="submit"
-    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 p-3.5 font-semibold text-white shadow-lg shadow-emerald-600/25 transition duration-300 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-xl hover:shadow-emerald-600/30 active:scale-[0.99]"
+    type="submit" disabled={saving || (draft && !confirmed)}
+    className="disabled:opacity-50 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 p-3.5 font-semibold text-white shadow-lg shadow-emerald-600/25 transition duration-300 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-xl hover:shadow-emerald-600/30 active:scale-[0.99]"
   >
     {editingId ? <Save size={20} /> : <PlusCircle size={20} />}
-    {editingId ? "Save Changes" : "Add Expense"}
+    {saving ? "Saving…" : editingId ? "Save Changes" : draft ? "Confirm & Save" : "Add Expense"}
   </button>
 
-  {editingId && (
+  {(editingId || draft) && (
     <button
       type="button"
-      onClick={handleCancelEdit}
+      disabled={saving} onClick={handleCancelEdit}
       className="flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white p-3.5 font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-[0.99]"
     >
       Cancel
