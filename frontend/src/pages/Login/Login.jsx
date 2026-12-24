@@ -5,7 +5,11 @@ import { loginUser } from "../../api/authApi";
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    new URLSearchParams(window.location.search).has("expired")
+      ? "Session expired. Please sign in again."
+      : ""
+  );
 
   const navigate = useNavigate();
 
@@ -18,7 +22,7 @@ function Login() {
       localStorage.setItem("token", data.token);
 
       navigate("/dashboard");
-    } catch (err) {
+    } catch {
       setError("Invalid email or password");
     }
   };

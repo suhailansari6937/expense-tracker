@@ -9,7 +9,8 @@ import com.dev.expense.tracker.model.Expense;
 import com.dev.expense.tracker.model.User;
 import com.dev.expense.tracker.repository.ExpenseRepository;
 import com.dev.expense.tracker.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
@@ -55,7 +56,7 @@ public class ExpenseService {
         Expense expense = new Expense();
 
         expense.setTitle(dto.getTitle());
-        expense.setAmount(dto.getAmount());
+        expense.setAmount(dto.getAmount().doubleValue());
         expense.setCategory(dto.getCategory());
         expense.setExpenseDate(dto.getExpenseDate());
 
@@ -76,6 +77,13 @@ public class ExpenseService {
 
         return responseDTO;
     }
+    private Long currentUserId() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"))
+                .getId();
+    }
+
     public Page<ExpenseResponseDTO> getAllExpenses(
             int page,
             int size,
@@ -92,7 +100,7 @@ public class ExpenseService {
         );
 
         Page<Expense> expensePage =
-                expenseRepository.findAll(pageable);
+                expenseRepository.findByUserId(currentUserId(), pageable);
 
         return expensePage.map(expense -> {
 
@@ -113,7 +121,7 @@ public class ExpenseService {
             String category) {
 
         List<Expense> expenses =
-                expenseRepository.findByCategory(category);
+                expenseRepository.findByUserIdAndCategory(currentUserId(), category);
 
         return expenses.stream().map(expense -> {
 
@@ -168,7 +176,7 @@ public class ExpenseService {
 
         List<Expense> expenses =
                 expenseRepository
-                        .findByTitleContainingIgnoreCase(keyword);
+                        .findByUserIdAndTitleContainingIgnoreCase(currentUserId(), keyword);
 
         return expenses.stream().map(expense -> {
 
@@ -209,7 +217,7 @@ public class ExpenseService {
         }
 
         expense.setTitle(updatedExpense.getTitle());
-        expense.setAmount(updatedExpense.getAmount());
+        expense.setAmount(updatedExpense.getAmount().doubleValue());
         expense.setCategory(updatedExpense.getCategory());
         expense.setExpenseDate(updatedExpense.getExpenseDate());
 
@@ -335,7 +343,7 @@ public class ExpenseService {
             LocalDate startDate,
             LocalDate endDate) {
         if(startDate.isAfter(endDate)){
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Start date cannot be after end date"
             );
         }

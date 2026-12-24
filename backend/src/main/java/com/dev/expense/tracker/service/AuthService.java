@@ -2,7 +2,7 @@ package com.dev.expense.tracker.service;
 
 import com.dev.expense.tracker.dto.LoginRequestDTO;
 import com.dev.expense.tracker.dto.LoginResponseDTO;
-import com.dev.expense.tracker.exception.ResourceNotFoundException;
+import org.springframework.security.authentication.BadCredentialsException;
 import com.dev.expense.tracker.model.User;
 import com.dev.expense.tracker.repository.UserRepository;
 import com.dev.expense.tracker.security.JwtService;
@@ -33,7 +33,7 @@ public class AuthService {
 
         User user = userRepository.findByEmail(dto.getEmail())
                 .orElseThrow(() ->
-                        new ResourceNotFoundException(
+                        new BadCredentialsException(
                                 "Invalid email or password"
                         ));
 
@@ -43,7 +43,7 @@ public class AuthService {
         );
 
         if (!matches) {
-            throw new ResourceNotFoundException(
+            throw new BadCredentialsException(
                     "Invalid email or password"
             );
         }

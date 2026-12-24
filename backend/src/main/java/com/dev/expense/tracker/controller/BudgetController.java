@@ -6,6 +6,8 @@ import com.dev.expense.tracker.dto.BudgetStatusDTO;
 import com.dev.expense.tracker.dto.BudgetUpdateDTO;
 import com.dev.expense.tracker.service.BudgetService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -30,8 +32,8 @@ public class BudgetController {
 
     @GetMapping("/status")
     public BudgetStatusDTO getBudgetStatus(
-            @RequestParam Integer month,
-            @RequestParam Integer year) {
+            @RequestParam @Min(1) @Max(12) Integer month,
+            @RequestParam @Min(1) @Max(9999) Integer year) {
 
         return budgetService
                 .getBudgetStatus(month, year);
@@ -40,8 +42,8 @@ public class BudgetController {
     // update
     @PutMapping
     public BudgetResponseDTO updateBudget(
-            @RequestParam Integer month,
-            @RequestParam Integer year,
+            @RequestParam @Min(1) @Max(12) Integer month,
+            @RequestParam @Min(1) @Max(9999) Integer year,
             @Valid @RequestBody BudgetUpdateDTO dto) {
 
         return budgetService.updateBudget(
@@ -53,8 +55,8 @@ public class BudgetController {
 
     @DeleteMapping
     public String deleteBudget(
-            @RequestParam Integer month,
-            @RequestParam Integer year) {
+            @RequestParam @Min(1) @Max(12) Integer month,
+            @RequestParam @Min(1) @Max(9999) Integer year) {
 
         return budgetService.deleteBudget(
                 month,
