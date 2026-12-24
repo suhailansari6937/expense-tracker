@@ -1,7 +1,8 @@
 package com.dev.expense.tracker.config;
 
 import com.dev.expense.tracker.security.JwtAuthenticationFilter;
-import io.jsonwebtoken.Jwt;
+import org.springframework.http.HttpMethod;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -45,14 +46,14 @@ public class SecurityConfig {
                         )
                 )
 
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(
+                        (request, response, failure) -> response.setStatus(401)))
                 .authorizeHttpRequests(auth -> auth
 
-                        .requestMatchers(
-                                "/auth/**",
-                                "/users",
-                                "/swagger-ui/**",
-                                "/v3/api-docs/**"
-                        ).permitAll()
+                        // Preserve the original status on internal servlet error dispatches.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/login", "/users").permitAll()
+                        .requestMatchers("/users", "/users/**").denyAll()
 
                         .anyRequest().authenticated()
                 )
@@ -83,11 +84,7 @@ public class SecurityConfig {
                 "OPTIONS"
         ));
 
-        configuration.addAllowedHeader("*");
-
-        configuration.addAllowedMethod("*");
-
-        configuration.setAllowCredentials(true);
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
 
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();

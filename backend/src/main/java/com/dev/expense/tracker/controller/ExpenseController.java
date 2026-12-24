@@ -6,8 +6,7 @@ import com.dev.expense.tracker.dto.ExpenseSummaryDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import com.dev.expense.tracker.model.Expense;
-import com.dev.expense.tracker.repository.ExpenseRepository;
+import jakarta.validation.constraints.*;
 import com.dev.expense.tracker.service.ExpenseService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
@@ -31,7 +30,7 @@ public class ExpenseController {
 
     @PostMapping
     public ResponseEntity<ExpenseResponseDTO> createExpense(
-            @RequestBody ExpenseRequestDTO dto) {
+            @Valid @RequestBody ExpenseRequestDTO dto) {
 
         ExpenseResponseDTO response =
                 expenseService.createExpense(dto);
@@ -44,13 +43,15 @@ public class ExpenseController {
     @GetMapping
     public ResponseEntity<Page<ExpenseResponseDTO>> getAllExpenses(
 
-            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
 
-            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "5") @Min(1) @Max(100) int size,
 
-            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "id")
+            @Pattern(regexp = "id|title|amount|category|expenseDate") String sortBy,
 
-            @RequestParam(defaultValue = "asc") String direction
+            @RequestParam(defaultValue = "asc")
+            @Pattern(regexp = "(?i)asc|desc") String direction
     ) {
 
         return ResponseEntity.ok(
@@ -75,7 +76,7 @@ public class ExpenseController {
     // search
     @GetMapping("/search/{keyword}")
     public ResponseEntity<List<ExpenseResponseDTO>>
-    searchExpenses(@PathVariable String keyword) {
+    searchExpenses(@PathVariable @Size(max = 150) String keyword) {
 
         return ResponseEntity.ok(
                 expenseService.searchExpenses(keyword)

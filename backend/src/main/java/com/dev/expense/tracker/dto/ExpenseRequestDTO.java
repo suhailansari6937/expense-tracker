@@ -1,7 +1,7 @@
 package com.dev.expense.tracker.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -9,12 +9,15 @@ import java.time.LocalDate;
 @Data
 public class ExpenseRequestDTO {
     @NotBlank(message = "Title is required")
+    @Size(max = 150)
     private String title;
 
     @NotNull(message = "Amount is required")
-    private Double amount;
+    @ValidAmount
+    private BigDecimal amount;
 
     @NotBlank(message = "Category is required")
+    @Size(max = 100)
     private String category;
 
     @NotNull(message = "Expense date is required")

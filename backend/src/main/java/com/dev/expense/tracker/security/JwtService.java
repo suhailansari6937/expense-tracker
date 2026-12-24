@@ -1,6 +1,7 @@
 package com.dev.expense.tracker.security;
 
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.security.Keys;
 
 import org.springframework.stereotype.Service;
@@ -24,12 +25,15 @@ public class JwtService {
                 SECRET_KEY.getBytes(StandardCharsets.UTF_8)
         );
 
-        return Jwts.parser()
+        var claims = Jwts.parser()
                 .verifyWith(key)
                 .build()
                 .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+                .getPayload();
+        if (claims.getExpiration() == null || claims.getSubject() == null || claims.getSubject().isBlank()) {
+            throw new JwtException("Missing required token claims");
+        }
+        return claims.getSubject();
     }
 
     public boolean isTokenValid(String token, String email) {

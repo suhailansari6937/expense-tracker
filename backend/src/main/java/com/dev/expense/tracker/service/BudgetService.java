@@ -53,7 +53,7 @@ import java.util.List;
 
         Budget budget = new Budget();
 
-        budget.setAmount(dto.getAmount());
+        budget.setAmount(dto.getAmount().doubleValue());
         budget.setMonth(dto.getMonth());
         budget.setYear(dto.getYear());
         budget.setUser(user);
@@ -141,7 +141,7 @@ import java.util.List;
                         new ResourceNotFoundException(
                                 "Budget not found"));
 
-        budget.setAmount(dto.getAmount());
+        budget.setAmount(dto.getAmount().doubleValue());
 
         Budget savedBudget =
                 budgetRepository.save(budget);

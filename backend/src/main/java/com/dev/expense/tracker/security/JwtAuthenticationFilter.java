@@ -1,5 +1,6 @@
 package com.dev.expense.tracker.security;
 
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,10 +47,16 @@ public class JwtAuthenticationFilter
         String token =
                 authHeader.substring(7);
 
-        String email =
-                jwtService.extractEmail(token);
+        String email;
+        try {
+            email = jwtService.extractEmail(token);
+        } catch (JwtException | IllegalArgumentException invalidToken) {
+            SecurityContextHolder.clearContext();
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
 
-        if (email != null
+        if (email != null && !email.isBlank()
                 && SecurityContextHolder
                 .getContext()
                 .getAuthentication() == null) {
